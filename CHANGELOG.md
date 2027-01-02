@@ -1,9 +1,16 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.1.2] - 2027-01-02
 ### Added
+- First public PyPI release, with wheel and source distributions.
 - Expanded README with detailed usage instructions and CI badge.
 - Piazza API loader using the unofficial `piazza-api` library.
+
+### Fixed
+- Updated LangChain integrations so the package and CLI work in a clean install.
+- Verified offline retrieval from Canvas and Piazza archives.
 
 ## [0.1.1] - 2025-08-26
 ### Removed

@@ -15,7 +15,11 @@ vanilla-rag --canvas path/to/export.imscc --piazza path/to/export.zip "What is d
 vanilla-rag --pass-through --canvas path/to/export.imscc --piazza path/to/export.zip "Piazza"
 ```
 
-The CLI expects an OpenAI API key in the `OPENAI_API_KEY` environment variable.
+Use Python 3.11 through 3.14. Set `OPENAI_API_KEY` for generated answers.
+The `--pass-through` mode runs without credentials.
+
+For Canvas PDF attachments, install `rag-ed[pdf]`. For the Chroma vector store,
+install `rag-ed[chroma]`.
 
 ## Examples
 
@@ -85,7 +89,7 @@ Runs a single-step retrieval using the provided Canvas and Piazza data.
 ## Development
 
 ```bash
-git clone https://github.com/yourusername/rag-ed.git
+git clone https://github.com/cmccomb/rag-ed.git
 cd rag-ed
 pip install .[dev]
 pre-commit install

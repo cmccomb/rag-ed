@@ -6,13 +6,14 @@ import os
 from typing import Any, Literal
 from pathlib import Path
 
-import langchain.text_splitter
-import langchain.vectorstores
+from langchain_community.vectorstores import Chroma, FAISS
 import langchain_core.callbacks.manager
 import langchain_core.documents
 import langchain_core.embeddings
 import langchain_core.retrievers
+from langchain_core.vectorstores import InMemoryVectorStore
 import langchain_openai.embeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from rag_ed.loaders.canvas import CanvasLoader
 from rag_ed.loaders.piazza import PiazzaLoader
@@ -72,7 +73,7 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         Args:
             canvas_path (str): Path to the Canvas .imscc file.
             piazza_path (str): Path to the Piazza zip file.
-            in_memory (bool): If True, use in-memory vector storage. Otherwise, use FAISS.
+            vector_store_type (VectorStoreType): In-memory, FAISS, or Chroma backend.
             k (int): Default number of top documents to retrieve.
         """
         canvas = Path(canvas_path)
@@ -88,38 +89,35 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         piazza_docs = PiazzaLoader(str(piazza)).load()
         documents = canvas_docs + piazza_docs
 
-        text_splitter = langchain.text_splitter.RecursiveCharacterTextSplitter(
+        text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000, chunk_overlap=200, length_function=len
         )
         documents = text_splitter.split_documents(documents)
 
         embeddings = embeddings or langchain_openai.embeddings.OpenAIEmbeddings()
 
+        store: InMemoryVectorStore | FAISS | Chroma
         if vector_store_type == "in_memory":
-            store = langchain.vectorstores.InMemoryVectorStore.from_documents(
-                documents, embeddings
-            )
+            store = InMemoryVectorStore.from_documents(documents, embeddings)
         elif vector_store_type == "faiss":
             if persist_directory and os.path.exists(persist_directory):
-                store = langchain.vectorstores.FAISS.load_local(
+                store = FAISS.load_local(
                     persist_directory,
                     embeddings,
                     allow_dangerous_deserialization=True,
                 )
             else:
-                store = langchain.vectorstores.FAISS.from_documents(
-                    documents, embeddings
-                )
+                store = FAISS.from_documents(documents, embeddings)
                 if persist_directory:
                     store.save_local(persist_directory)
         elif vector_store_type == "chroma":
             if persist_directory and os.path.exists(persist_directory):
-                store = langchain.vectorstores.Chroma(
+                store = Chroma(
                     persist_directory=persist_directory,
                     embedding_function=embeddings,
                 )
             else:
-                store = langchain.vectorstores.Chroma.from_documents(
+                store = Chroma.from_documents(
                     documents, embeddings, persist_directory=persist_directory
                 )
                 if persist_directory:
@@ -127,8 +125,7 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         else:  # pragma: no cover - safeguarded by type hints
             msg = f"Unknown vector_store_type: {vector_store_type}"
             raise ValueError(msg)
-        object.__setattr__(self, "vector_store", store)
-        object.__setattr__(self, "k", k)
+        super().__init__(vector_store=store, k=k)  # type: ignore[call-arg]
 
     def _get_relevant_documents(
         self,
