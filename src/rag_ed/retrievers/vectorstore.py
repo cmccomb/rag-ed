@@ -144,7 +144,7 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         else:  # pragma: no cover - safeguarded by type hints
             msg = f"Unknown vector_store_type: {vector_store_type}"
             raise ValueError(msg)
-        super().__init__(vector_store=store, k=k)
+        super().__init__(vector_store=store, k=k)  # type: ignore[call-arg]
 
     def _get_relevant_documents(
         self,
