@@ -21,6 +21,8 @@ The `--pass-through` mode runs without credentials.
 For Canvas PDF attachments, install `rag-ed[pdf]`. For the Chroma vector store,
 install `rag-ed[chroma]`.
 
+For graph traversal, use `--agent-type graph` and pass an artifact ID as the query, such as `canvas_0` or `piazza_0`. This mode runs without an API key. Archive sources use the form `archive!/member` so they remain identifiable after extraction is cleaned up.
+
 ## Examples
 
 ```python

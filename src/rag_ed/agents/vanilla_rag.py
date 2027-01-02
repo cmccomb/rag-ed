@@ -5,7 +5,10 @@ to perform a single retrieval and answer a query. File paths are supplied by the
 caller; no paths are hard coded within the module.
 """
 
+from __future__ import annotations
+
 import argparse
+import os
 
 import langchain_core.embeddings
 from langchain_classic.chains import RetrievalQA
@@ -64,7 +67,7 @@ def one_step_retrieval(
         chain_type="stuff",
         retriever=retriever,
     )
-    return qa.invoke({"query": query})["result"]
+    return str(qa.invoke({"query": query})["result"])
 
 
 def main() -> None:
@@ -78,16 +81,43 @@ def main() -> None:
         action="store_true",
         help="Return retrieved documents without calling the LLM.",
     )
+    parser.add_argument(
+        "--agent-type",
+        choices=["vanilla", "self_querying", "self_querying_retriever", "graph"],
+        default="vanilla",
+        help="For graph retrieval, pass an artifact ID such as canvas_0 as the query.",
+    )
     args = parser.parse_args()
 
-    print(
-        one_step_retrieval(
+    if args.agent_type == "vanilla":
+        answer = one_step_retrieval(
             args.query,
             canvas_path=args.canvas,
             piazza_path=args.piazza,
             pass_through=args.pass_through,
         )
-    )
+    elif args.agent_type == "self_querying":
+        from rag_ed.agents.self_querying import run_agent
+
+        os.environ["CANVAS_PATH"] = args.canvas
+        os.environ["PIAZZA_PATH"] = args.piazza
+        answer = run_agent(args.query)
+    elif args.agent_type == "self_querying_retriever":
+        from rag_ed.agents.self_querying_retriever_agent import create_agent
+
+        answer = create_agent(args.canvas, args.piazza).run(args.query)
+    else:
+        from rag_ed.graphs import graph_from_canvas, graph_from_piazza
+        from rag_ed.retrievers.graph import ArtifactNotFoundError, GraphRetriever
+
+        graph = graph_from_canvas(args.canvas)
+        graph.graph.update(graph_from_piazza(args.piazza).graph)
+        try:
+            documents = GraphRetriever(graph).retrieve(args.query)
+        except ArtifactNotFoundError as error:
+            parser.error(str(error))
+        answer = "\n".join(doc.page_content for doc in documents)
+    print(answer)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 from pathlib import Path
 import datetime
+import tempfile
 import time
 from typing import Iterable
 
@@ -165,13 +166,21 @@ def test_extract_zip_lists_files(tmp_path: Path) -> None:
     assert any(p.endswith("config.json") for p in piazza_files)
 
 
-def test_piazza_loader_returns_document(tmp_path: Path) -> None:
+def test_piazza_loader_returns_document(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extraction_root = tmp_path / "real-temp"
+    extraction_root.mkdir()
+    alias = tmp_path / "temp-alias"
+    alias.symlink_to(extraction_root, target_is_directory=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(alias))
     path = generate_piazza_export(tmp_path / "piazza_sample.zip")
     docs = PiazzaLoader(str(path)).load()
     assert len(docs) == 3
     assert any("Hello from Piazza" in d.page_content for d in docs)
     for doc in docs:
         assert doc.metadata["course"] == "piazza_sample"
+        assert doc.metadata["source"].startswith(f"{path}!/")
         datetime.datetime.fromisoformat(doc.metadata["timestamp"])
 
 

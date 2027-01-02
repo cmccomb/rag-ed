@@ -18,7 +18,7 @@ from langchain_core.document_loaders import BaseLoader
 from langchain_core.documents import Document
 import tqdm
 
-from .utils import extract_zip
+from .utils import load_zip_documents
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp"}
@@ -60,8 +60,7 @@ class CanvasLoader(BaseLoader):
 
     def load(self) -> list[Document]:
         """Load all documents from the archive."""
-        file_paths = extract_zip(self.zipped_file_path)
-        return self._load_files(file_paths)
+        return load_zip_documents(self.zipped_file_path, self._load_files)
 
     def _load_files(self, list_of_files_to_load: list[str]) -> list[Document]:
         """

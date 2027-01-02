@@ -7,7 +7,9 @@ calls to external language model APIs and is suitable for offline tests.
 
 from __future__ import annotations
 
+import re
 from typing import List
+from zlib import crc32
 
 from langchain_core.embeddings import Embeddings
 
@@ -27,8 +29,8 @@ class PassThroughEmbeddings(Embeddings):
 
     def _embed(self, text: str) -> List[float]:
         vec = [0.0] * self._dim
-        for token in text.lower().split():
-            idx = hash(token) % self._dim
+        for token in re.findall(r"\w+", text.casefold()):
+            idx = crc32(token.encode("utf-8")) % self._dim
             vec[idx] += 1.0
         return vec
 

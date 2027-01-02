@@ -11,6 +11,10 @@ import langchain_core.retrievers
 from rag_ed.graphs import CourseGraph
 
 
+class ArtifactNotFoundError(KeyError, ValueError):
+    """The requested starting artifact does not exist."""
+
+
 class GraphRetriever(langchain_core.retrievers.BaseRetriever):
     """Traverse a :class:`~rag_ed.graphs.CourseGraph` to fetch related documents.
 
@@ -35,6 +39,7 @@ class GraphRetriever(langchain_core.retrievers.BaseRetriever):
     """
 
     def __init__(self, course_graph: CourseGraph, *, max_depth: int = 1) -> None:
+        super().__init__()
         self._graph = course_graph
         self._max_depth = max_depth
 
@@ -59,7 +64,7 @@ class GraphRetriever(langchain_core.retrievers.BaseRetriever):
         """
         if artifact_id not in self._graph.graph:
             msg = f"Artifact '{artifact_id}' not found in course graph"
-            raise ValueError(msg)
+            raise ArtifactNotFoundError(msg)
 
         depth = max_depth if max_depth is not None else self._max_depth
         if depth < 0:
