@@ -52,7 +52,7 @@ def load_zip_documents(
     """Load archived documents with stable references to their member paths."""
 
     def load(directory: str) -> list[Document]:
-        root = Path(directory)
+        root = Path(directory).resolve()
         files = sorted(str(member) for member in root.rglob("*") if member.is_file())
         documents = load_files(files)
         for document in documents:
