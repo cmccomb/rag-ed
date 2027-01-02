@@ -1,4 +1,5 @@
 """Tests for CombinedRetriever (fusion of vector + graph)."""
+
 from __future__ import annotations
 
 from langchain_core.documents import Document
@@ -9,19 +10,18 @@ from rag_ed.graphs import CourseGraph
 
 
 class DummyVectorRetriever(BaseRetriever):
-    def __init__(self, docs):
-        self._docs = docs
-    def _get_relevant_documents(self, query: str, *, run_manager):  # pragma: no cover - trivial
-        # Return docs in provided order to simulate ranking
-        return self._docs
-    def retrieve(self, query: str):  # pragma: no cover - simple pass-through
-        return self._docs
+    docs: list[Document]
+
+    def _get_relevant_documents(self, query: str, *, run_manager):
+        return self.docs
 
 
 def build_graph_with_edges():
     g = CourseGraph()
     # root node id matches query we will use
-    g.add_artifact("root", Document(page_content="ROOT", metadata={"source": "/root.md"}))
+    g.add_artifact(
+        "root", Document(page_content="ROOT", metadata={"source": "/root.md"})
+    )
     g.add_artifact("a", Document(page_content="A", metadata={"source": "/a.md"}))
     g.add_artifact("b", Document(page_content="B", metadata={"source": "/b.md"}))
     # root -> a (same_stem weight 5), root -> b (chronological weight 1)
@@ -35,9 +35,17 @@ def test_fusion_priority_with_weights():
         Document(page_content="Vec1", metadata={"source": "/v1.md"}),
         Document(page_content="Vec2", metadata={"source": "/v2.md"}),
     ]
-    vec = DummyVectorRetriever(vector_docs)
-    graph = GraphRetriever(build_graph_with_edges(), max_depth=1, edge_weights={"same_stem": 5.0, "chronological": 1.0})
-    fusion = CombinedRetriever(vector_retriever=vec, graph_retriever=graph, config=FusionConfig(alpha=1.0, beta=1.0, k=4))
+    vec = DummyVectorRetriever(docs=vector_docs)
+    graph = GraphRetriever(
+        build_graph_with_edges(),
+        max_depth=1,
+        edge_weights={"same_stem": 5.0, "chronological": 1.0},
+    )
+    fusion = CombinedRetriever(
+        vector_retriever=vec,
+        graph_retriever=graph,
+        config=FusionConfig(alpha=1.0, beta=1.0, k=4),
+    )
     results = fusion.retrieve("root")
     # Scores (approx reasoning):
     # graph same_stem (a): weight 5
@@ -54,12 +62,57 @@ def test_fusion_tie_breaks_stable():
         Document(page_content="Vec1", metadata={"source": "/v1.md"}),
         Document(page_content="Vec2", metadata={"source": "/v2.md"}),
     ]
-    vec = DummyVectorRetriever(vector_docs)
+    vec = DummyVectorRetriever(docs=vector_docs)
     # Graph with no neighbors for query ensures no graph scores
     g = CourseGraph()
-    g.add_artifact("root", Document(page_content="ROOT", metadata={"source": "/root.md"}))
+    g.add_artifact(
+        "root", Document(page_content="ROOT", metadata={"source": "/root.md"})
+    )
     graph = GraphRetriever(g, max_depth=1)
-    fusion = CombinedRetriever(vector_retriever=vec, graph_retriever=graph, config=FusionConfig(alpha=1.0, beta=1.0, k=2))
+    fusion = CombinedRetriever(
+        vector_retriever=vec,
+        graph_retriever=graph,
+        config=FusionConfig(alpha=1.0, beta=1.0, k=2),
+    )
     results = fusion.retrieve("root")
     contents = [d.page_content for d in results]
     assert contents == ["Vec1", "Vec2"]
+
+
+def test_fusion_merges_chunks_and_graph_documents_by_artifact():
+    graph = CourseGraph()
+    graph.add_artifact("start", Document(page_content="Start", id="seed"))
+    graph.add_artifact(
+        "target",
+        Document(
+            page_content="Full document", metadata={"artifact_id": "archive!/notes#0"}
+        ),
+    )
+    graph.add_relationship("start", "target", kind="reference")
+
+    vector = DummyVectorRetriever(
+        docs=[
+            Document(page_content="Start", id="seed"),
+            Document(
+                page_content="Relevant passage",
+                metadata={"artifact_id": "archive!/notes#0"},
+            ),
+            Document(
+                page_content="Another passage",
+                metadata={"artifact_id": "archive!/notes#0"},
+            ),
+        ]
+    )
+    retriever = CombinedRetriever(
+        vector_retriever=vector,
+        graph_retriever=GraphRetriever(graph, edge_weights={"reference": 2.0}),
+    )
+
+    results = retriever.rank("Explain the reference")
+    assert [result.document.page_content for result in results] == [
+        "Relevant passage",
+        "Start",
+    ]
+    assert results[0].vector_component == 0.5
+    assert results[0].graph_component == 2.0
+    assert results[0].score == 2.5

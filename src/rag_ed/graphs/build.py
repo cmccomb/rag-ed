@@ -1,38 +1,19 @@
-"""Utilities to build a combined CourseGraph from multiple sources.
+"""Build a course graph spanning both archive sources."""
 
-Current sources: Canvas IMSCC archive + Piazza ZIP export.
-
-This is an initial scaffold; actual loader integration should replace the
-placeholder document loading once loader APIs are finalized/refactored.
-"""
-from __future__ import annotations
-
-from typing import List
-
-from langchain_core.documents import Document
-from rag_ed.graphs import CourseGraph
-
-# TODO: import real loaders when available
-# from rag_ed.loaders.canvas import load_canvas_documents
-# from rag_ed.loaders.piazza import load_piazza_documents
-
-
-def _placeholder_canvas_docs(canvas_path: str) -> List[Document]:  # pragma: no cover - to be replaced
-    return []
-
-def _placeholder_piazza_docs(piazza_path: str) -> List[Document]:  # pragma: no cover - to be replaced
-    return []
+from rag_ed.graphs.course import CourseGraph
+from rag_ed.graphs.generation import _graph_from_artifacts
+from rag_ed.loaders.canvas import CanvasLoader
+from rag_ed.loaders.piazza import PiazzaLoader
 
 
 def build_combined_graph(canvas_path: str, piazza_path: str) -> CourseGraph:
-    """Return a combined course graph (placeholder version).
-
-    For now this creates an empty graph; subsequent milestone work will:
-    1. Load Canvas documents.
-    2. Load Piazza posts.
-    3. Insert artifacts into the graph (stable ordering).
-    4. Apply semantic edge enrichment (chronological, same_stem, etc.).
-    """
-    graph = CourseGraph()
-    # Placeholder (no-op) until real integration
-    return graph
+    """Load both archives and build relationships across their artifacts."""
+    archives = (
+        ("canvas", CanvasLoader(canvas_path).load()),
+        ("piazza", PiazzaLoader(piazza_path).load()),
+    )
+    return _graph_from_artifacts(
+        (f"{platform}_{index}", document)
+        for platform, documents in archives
+        for index, document in enumerate(documents)
+    )

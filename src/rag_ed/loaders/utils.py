@@ -1,7 +1,17 @@
+"""Shared utilities for loader modules."""
+
+from __future__ import annotations
+
 import os
 import tempfile
 import zipfile
-from typing import Callable, TypeVar, List
+from collections import Counter
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import List, TypeVar
+
+from langchain_core.documents import Document
 
 T = TypeVar("T")
 
@@ -19,13 +29,6 @@ def extract_zip(path: str) -> List[str]:
     list[str]
         Paths to all files contained in the archive. The archive is extracted to
         a temporary directory, which is not automatically cleaned up.
-
-    Notes
-    -----
-    This function intentionally does not clean up the temporary directory so
-    that callers can read the extracted files after this function returns.
-    Prefer using :func:`extract_zip_to_temp` for lifecycle-safe processing when
-    you can perform all I/O within a callback.
     """
     temp_dir = tempfile.mkdtemp()
     with zipfile.ZipFile(path, "r") as zf:
@@ -38,22 +41,41 @@ def extract_zip(path: str) -> List[str]:
 
 
 def extract_zip_to_temp(zip_path: str, process: Callable[[str], T]) -> T:
-    """
-    Extracts a zip file to a temporary directory and processes files within the context.
+    """Process the archive inside a temporary directory and remove it afterward."""
+    with tempfile.TemporaryDirectory() as directory:
+        with zipfile.ZipFile(zip_path) as archive:
+            archive.extractall(directory)
+        return process(directory)
 
-    Parameters
-    ----------
-    zip_path : str
-        Path to the zip file to extract.
-    process : Callable[[str], T]
-        Function that takes the temp directory path and returns a result.
 
-    Returns
-    -------
-    T
-        Result of processing files in the temp directory.
-    """
-    with tempfile.TemporaryDirectory() as temp_dir:
-        with zipfile.ZipFile(zip_path, "r") as zip_ref:
-            zip_ref.extractall(temp_dir)
-        return process(temp_dir)
+def load_zip_documents(
+    zip_path: str, load_files: Callable[[list[str]], list[Document]]
+) -> list[Document]:
+    """Load documents with stable citation paths and per-record artifact IDs."""
+    archive_path = Path(zip_path).resolve()
+    with zipfile.ZipFile(archive_path) as archive:
+        member_times = {
+            member.filename: member.date_time for member in archive.infolist()
+        }
+
+    def load(directory: str) -> list[Document]:
+        root = Path(directory).resolve()
+        files = sorted(str(member) for member in root.rglob("*") if member.is_file())
+        documents = load_files(files)
+        records: Counter[str] = Counter()
+        for document in documents:
+            source = document.metadata.get("source")
+            if isinstance(source, str) and Path(source).is_relative_to(root):
+                relative = Path(source).relative_to(root).as_posix()
+                document.metadata["source"] = f"{zip_path}!/{relative}"
+                document.metadata["artifact_id"] = (
+                    f"{archive_path}!/{relative}#{records[relative]}"
+                )
+                records[relative] += 1
+                if "timestamp" not in document.metadata and relative in member_times:
+                    document.metadata["timestamp"] = datetime(
+                        *member_times[relative]
+                    ).isoformat()
+        return documents
+
+    return extract_zip_to_temp(zip_path, load)

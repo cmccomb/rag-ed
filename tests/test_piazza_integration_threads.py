@@ -1,4 +1,5 @@
 """Integration test: ensure PiazzaLoader yields thread metadata that the graph can use."""
+
 from __future__ import annotations
 
 from tests.piazza_utils import generate_piazza_export

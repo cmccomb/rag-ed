@@ -4,9 +4,9 @@ Generates a minimal Canvas IMSCC and Piazza export, builds graphs, and asserts
 basic structural properties and edge semantics. This ensures the loader +
 graph pipeline functions deterministically on tiny corpora.
 """
+
 from __future__ import annotations
 
-from pathlib import Path
 
 from tests.imscc_utils import generate_imscc
 from tests.piazza_utils import generate_piazza_export
@@ -36,7 +36,13 @@ def test_demo_data_smoke(tmp_path):
     assert g_piazza.graph.number_of_nodes() >= 1
 
     # Edge kinds should be limited to the implemented set.
-    allowed = {"chronological", "co_temporal", "same_stem", "thread_reply", "same_thread"}
+    allowed = {
+        "chronological",
+        "co_temporal",
+        "same_stem",
+        "thread_reply",
+        "same_thread",
+    }
     for g in (g_canvas, g_piazza):
         for _, _, data in g.graph.edges(data=True):
             assert data.get("kind") in allowed

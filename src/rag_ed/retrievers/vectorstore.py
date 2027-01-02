@@ -6,13 +6,14 @@ import os
 from typing import Any, Literal
 from pathlib import Path
 
-import langchain.text_splitter
-import langchain.vectorstores
+from langchain_community.vectorstores import Chroma, FAISS
 import langchain_core.callbacks.manager
 import langchain_core.documents
 import langchain_core.embeddings
 import langchain_core.retrievers
+from langchain_core.vectorstores import InMemoryVectorStore
 import langchain_openai.embeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from rag_ed.loaders.canvas import CanvasLoader
 from rag_ed.loaders.piazza import PiazzaLoader
@@ -22,35 +23,27 @@ VectorStoreType = Literal["faiss", "in_memory", "chroma"]
 
 
 class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
-    """
-    Retrieve documents using a configurable vector store backend.
-
-    This retriever supports multiple vector store types, custom embedding models,
-    and optional persistence for scalable and repeatable retrieval workflows.
+    """Retrieve documents using a configurable vector store.
 
     Parameters
     ----------
     canvas_path : str
-        Path to the Canvas `.imscc` file containing course content.
+        Path to the Canvas ``.imscc`` file.
     piazza_path : str
-        Path to the Piazza export `.zip` file containing forum posts.
+        Path to the Piazza export ``.zip`` file.
     vector_store_type : {"faiss", "in_memory", "chroma"}, optional
-        Type of vector store backend to use:
-            - "faiss": Fast, persistent disk-based index (default).
-            - "in_memory": Lightweight, non-persistent in-memory index.
-            - "chroma": Persistent disk-based index with advanced features.
+        Backend for storing document vectors. Defaults to ``"faiss"``.
     embeddings : langchain_core.embeddings.Embeddings, optional
-        Embedding model instance for converting text to vectors. If not provided,
-        uses `langchain_openai.embeddings.OpenAIEmbeddings` by default.
+        Embedding model to use. If omitted, :class:`langchain_openai.embeddings.OpenAIEmbeddings`
+        is used.
     persist_directory : str, optional
-        Directory path for saving/loading persistent vector indexes. Only applies
-        to "faiss" and "chroma" backends. If omitted, indexes are not persisted.
+        Directory for persisting and loading vector indexes.
+        Only applies to ``"faiss"`` and ``"chroma"`` stores.
     k : int, optional
-        Default number of top documents to retrieve per query. Defaults to 5.
+        Default number of top documents to retrieve.
 
     Examples
     --------
-    Basic usage with in-memory store:
     >>> from rag_ed.retrievers.vectorstore import VectorStoreRetriever
     >>> retriever = VectorStoreRetriever(
     ...     "canvas.imscc",
@@ -58,21 +51,8 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
     ...     vector_store_type="in_memory",
     ... )
     >>> docs = retriever.retrieve("machine learning")
-    >>> print(len(docs))
+    >>> len(docs)
     5
-
-    Using a custom embedding model and persistent FAISS store:
-    >>> from langchain_openai.embeddings import OpenAIEmbeddings
-    >>> retriever = VectorStoreRetriever(
-    ...     "canvas.imscc",
-    ...     "piazza.zip",
-    ...     vector_store_type="faiss",
-    ...     embeddings=OpenAIEmbeddings(),
-    ...     persist_directory="./faiss_index",
-    ...     k=10,
-    ... )
-    >>> docs = retriever.retrieve("deep learning")
-    >>> print([doc.page_content for doc in docs])
     """
 
     vector_store: Any
@@ -93,7 +73,7 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         Args:
             canvas_path (str): Path to the Canvas .imscc file.
             piazza_path (str): Path to the Piazza zip file.
-            in_memory (bool): If True, use in-memory vector storage. Otherwise, use FAISS.
+            vector_store_type (VectorStoreType): In-memory, FAISS, or Chroma backend.
             k (int): Default number of top documents to retrieve.
         """
         canvas = Path(canvas_path)
@@ -109,38 +89,35 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         piazza_docs = PiazzaLoader(str(piazza)).load()
         documents = canvas_docs + piazza_docs
 
-        text_splitter = langchain.text_splitter.RecursiveCharacterTextSplitter(
+        text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=1000, chunk_overlap=200, length_function=len
         )
         documents = text_splitter.split_documents(documents)
 
         embeddings = embeddings or langchain_openai.embeddings.OpenAIEmbeddings()
 
+        store: InMemoryVectorStore | FAISS | Chroma
         if vector_store_type == "in_memory":
-            store = langchain.vectorstores.InMemoryVectorStore.from_documents(
-                documents, embeddings
-            )
+            store = InMemoryVectorStore.from_documents(documents, embeddings)
         elif vector_store_type == "faiss":
             if persist_directory and os.path.exists(persist_directory):
-                store = langchain.vectorstores.FAISS.load_local(
+                store = FAISS.load_local(
                     persist_directory,
                     embeddings,
                     allow_dangerous_deserialization=True,
                 )
             else:
-                store = langchain.vectorstores.FAISS.from_documents(
-                    documents, embeddings
-                )
+                store = FAISS.from_documents(documents, embeddings)
                 if persist_directory:
                     store.save_local(persist_directory)
         elif vector_store_type == "chroma":
             if persist_directory and os.path.exists(persist_directory):
-                store = langchain.vectorstores.Chroma(
+                store = Chroma(
                     persist_directory=persist_directory,
                     embedding_function=embeddings,
                 )
             else:
-                store = langchain.vectorstores.Chroma.from_documents(
+                store = Chroma.from_documents(
                     documents, embeddings, persist_directory=persist_directory
                 )
                 if persist_directory:
@@ -148,8 +125,7 @@ class VectorStoreRetriever(langchain_core.retrievers.BaseRetriever):
         else:  # pragma: no cover - safeguarded by type hints
             msg = f"Unknown vector_store_type: {vector_store_type}"
             raise ValueError(msg)
-        object.__setattr__(self, "vector_store", store)
-        object.__setattr__(self, "k", k)
+        super().__init__(vector_store=store, k=k)  # type: ignore[call-arg]
 
     def _get_relevant_documents(
         self,

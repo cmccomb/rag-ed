@@ -20,6 +20,7 @@ manual graph builds or local smoke tests:
 The generators embed fixed timestamps (zip entry metadata) ensuring
 consistent chronological ordering.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,15 +31,21 @@ from tests.piazza_utils import generate_piazza_export
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate demo IMSCC + Piazza archives")
+    parser = argparse.ArgumentParser(
+        description="Generate demo IMSCC + Piazza archives"
+    )
     parser.add_argument(
         "--out-dir", default="demo_data", help="Directory to write generated archives"
     )
     parser.add_argument(
-        "--canvas-name", default="demo_course", help="Base name for Canvas export (.imscc)"
+        "--canvas-name",
+        default="demo_course",
+        help="Base name for Canvas export (.imscc)",
     )
     parser.add_argument(
-        "--piazza-name", default="demo_piazza", help="Base name for Piazza export (.zip)"
+        "--piazza-name",
+        default="demo_piazza",
+        help="Base name for Piazza export (.zip)",
     )
     args = parser.parse_args()
 

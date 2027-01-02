@@ -1,73 +1,75 @@
-import subprocess
+"""Exercise CLI dispatch without remote services."""
+
 import sys
-import os
+import zipfile
+
 import pytest
+
+from rag_ed.agents import self_querying, self_querying_retriever_agent, vanilla_rag
 
 
 @pytest.mark.parametrize(
-    "agent_type,expected_output",
-    [
-        ("vanilla", "dummy answer"),
-        ("self_querying", "dummy answer"),
-        ("self_querying_retriever", "dummy answer"),
-        ("graph", "dummy answer"),
-    ],
+    "agent_type", ["vanilla", "self_querying", "self_querying_retriever"]
 )
-def test_cli_agents(monkeypatch, agent_type, expected_output):
-    # Patch agent logic to always return 'dummy answer'
-    monkeypatch.setattr(
-        "rag_ed.agents.vanilla_rag.one_step_retrieval", lambda *a, **kw: "dummy answer"
-    )
-    monkeypatch.setattr(
-        "rag_ed.agents.self_querying.run_agent", lambda *a, **kw: "dummy answer"
-    )
+def test_cli_agents(monkeypatch, capsys, agent_type):
+    calls = []
+
+    def answer(query, **kwargs):
+        calls.append(query)
+        return "dummy answer"
 
     class DummyAgent:
-        def forward(self, query):
-            return "dummy answer"
+        run = staticmethod(answer)
 
+    monkeypatch.setattr(vanilla_rag, "one_step_retrieval", answer)
+    monkeypatch.setattr(self_querying, "run_agent", answer)
     monkeypatch.setattr(
-        "rag_ed.agents.self_querying_retriever_agent.create_agent",
-        lambda *a, **kw: DummyAgent(),
+        self_querying_retriever_agent, "create_agent", lambda *args: DummyAgent()
     )
-
-    class DummyGraphRetriever:
-        def retrieve(self, artifact_id):
-            class DummyDoc:
-                page_content = "dummy answer"
-
-            return [DummyDoc()]
-
     monkeypatch.setattr(
-        "rag_ed.retrievers.graph.GraphRetriever", lambda *a, **kw: DummyGraphRetriever()
+        sys,
+        "argv",
+        [
+            "vanilla-rag",
+            "test",
+            "--agent-type",
+            agent_type,
+            "--canvas",
+            "c.imscc",
+            "--piazza",
+            "p.zip",
+        ],
     )
-    # Run CLI via subprocess
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "src")
-    )
-    import tempfile
 
-    env["TEST_MODE"] = "1"
-    with (
-        tempfile.NamedTemporaryFile(suffix=".imscc") as canvas_file,
-        tempfile.NamedTemporaryFile(suffix=".zip") as piazza_file,
-    ):
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "src.rag_ed.agents.vanilla_rag",
-                "test",  # positional query argument
-                "--agent-type",
-                agent_type,
-                "--canvas",
-                canvas_file.name,
-                "--piazza",
-                piazza_file.name,
-            ],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        assert expected_output in result.stdout
+    vanilla_rag.main()
+
+    assert calls == ["test"]
+    assert capsys.readouterr().out == "dummy answer\n"
+
+
+def test_cli_graph_reads_related_archived_documents(monkeypatch, capsys, tmp_path):
+    canvas_path = tmp_path / "course.imscc"
+    piazza_path = tmp_path / "piazza.zip"
+    with zipfile.ZipFile(canvas_path, "w") as canvas:
+        canvas.writestr("lessons/01.txt", "First lesson")
+        canvas.writestr("lessons/02.txt", "Second lesson")
+    with zipfile.ZipFile(piazza_path, "w"):
+        pass
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "vanilla-rag",
+            "canvas_0",
+            "--agent-type",
+            "graph",
+            "--canvas",
+            str(canvas_path),
+            "--piazza",
+            str(piazza_path),
+        ],
+    )
+
+    vanilla_rag.main()
+
+    assert capsys.readouterr().out == "Second lesson\n"

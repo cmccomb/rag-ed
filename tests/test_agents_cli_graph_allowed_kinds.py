@@ -1,46 +1,84 @@
+"""Exercise graph traversal and fused ranking with real archive loaders."""
+
+import json
 import sys
-import tempfile
+from zipfile import ZipFile, ZipInfo
+
+from rag_ed.agents import vanilla_rag
+from rag_ed.ui.app import run_query
 
 
-def test_cli_graph_allowed_kinds_flag(monkeypatch, capsys):
-    """Ensure --graph-allowed-kinds is parsed and passed to GraphRetriever."""
-    from langchain_core.documents import Document
-    from rag_ed.retrievers.graph import GraphRetriever as RealGraphRetriever
+def test_combined_archives_in_cli_and_ui(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    canvas = tmp_path / "course.imscc"
+    piazza = tmp_path / "piazza.zip"
 
-    captured_allowed = {}
+    with ZipFile(canvas, "w") as archive:
+        entry = ZipInfo("lessons/calibration.txt", (2025, 10, 10, 0, 0, 0))
+        archive.writestr(entry, "The calibration fixture is mounted to the workbench.")
+    with ZipFile(piazza, "w") as archive:
+        entry = ZipInfo("posts/calibration.json", (2025, 10, 11, 0, 0, 0))
+        archive.writestr(
+            entry,
+            json.dumps(
+                [
+                    {
+                        "id": "p1",
+                        "thread_id": "p1",
+                        "content": "How do I calibrate the fixture?",
+                    },
+                    {
+                        "id": "p2",
+                        "thread_id": "p1",
+                        "parent_id": "p1",
+                        "content": "Use the reference shim to align the probe.",
+                    },
+                ]
+            ),
+        )
 
-    class DummyGraph:
-        graph = type('G', (), {'nodes': {}, 'neighbors': lambda self, n: []})()
-
-    class DummyGraphRetriever(RealGraphRetriever):  # subclass to keep interface
-        def __init__(self, course_graph, *, max_depth: int = 1, allowed_kinds=None):
-            super().__init__(course_graph or DummyGraph(), max_depth=max_depth, allowed_kinds=allowed_kinds)
-            captured_allowed['value'] = allowed_kinds
-        def retrieve(self, artifact_id: str, *, max_depth: int | None = None):  # pragma: no cover
-            return [Document(page_content="OK")]  # one dummy doc
-
-    # Patch only the retrievers.graph module. The CLI imports GraphRetriever lazily
-    # inside the graph branch, so this suffices.
-    monkeypatch.setattr("rag_ed.retrievers.graph.GraphRetriever", DummyGraphRetriever)
-
-    with (
-        tempfile.NamedTemporaryFile(suffix=".imscc") as canvas_file,
-        tempfile.NamedTemporaryFile(suffix=".zip") as piazza_file,
-    ):
-        sys.argv = [
-            "vanilla_rag.py",
-            "node_0",  # artifact id for retrieval
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "vanilla-rag",
+            "canvas_0",
             "--agent-type",
             "graph",
-            "--canvas",
-            canvas_file.name,
-            "--piazza",
-            piazza_file.name,
             "--graph-allowed-kinds",
-            "same_stem,thread_reply",
-        ]
-        from rag_ed.agents import vanilla_rag as cli
-        cli.main()
-        assert captured_allowed['value'] == {"same_stem", "thread_reply"}
-        out = capsys.readouterr().out
-        assert "OK" in out
+            "same_stem",
+            "--canvas",
+            str(canvas),
+            "--piazza",
+            str(piazza),
+        ],
+    )
+    vanilla_rag.main()
+    graph_context = capsys.readouterr().out
+    assert "reference shim" in graph_context
+
+    status, rows, scores = run_query(
+        "calibration fixture",
+        str(canvas),
+        str(piazza),
+        mode="fused",
+        offline=True,
+        edge_weight_spec="thread_reply:3,same_stem:2",
+        alpha=1.0,
+        beta=1.0,
+        k=5,
+        depth=1,
+        show_diagnostics=True,
+    )
+    assert status == "Retrieved 3 artifacts."
+    assert len(rows) == len(scores) == 3
+    assert [row[1] for row in rows] == [score["source"] for score in scores]
+    assert [row[2] for row in rows] == [score["content_preview"] for score in scores]
+    assert {row[1] for row in rows} == {
+        f"{canvas}!/lessons/calibration.txt",
+        f"{piazza}!/posts/calibration.json",
+    }
+    assert any(
+        score["vector_component"] > 0 and score["graph_component"] > 0
+        for score in scores
+    )

@@ -1,4 +1,5 @@
 """Tests for GraphRetriever.allowed_kinds filtering behavior."""
+
 from __future__ import annotations
 
 from langchain_core.documents import Document
@@ -9,9 +10,18 @@ from rag_ed.retrievers.graph import GraphRetriever
 def test_graph_retriever_allowed_kinds():
     # Create three documents: A -> B (chronological), A -> C (same_stem)
     docs = [
-        Document(page_content="A", metadata={"source": "/c/a.md", "timestamp": "2024-01-01T00:00:00Z"}),
-        Document(page_content="B", metadata={"source": "/c/b.md", "timestamp": "2024-01-01T01:00:00Z"}),
-        Document(page_content="C", metadata={"source": "/d/a.pdf", "timestamp": "2024-01-02T00:00:00Z"}),
+        Document(
+            page_content="A",
+            metadata={"source": "/c/a.md", "timestamp": "2024-01-01T00:00:00Z"},
+        ),
+        Document(
+            page_content="B",
+            metadata={"source": "/c/b.md", "timestamp": "2024-01-01T01:00:00Z"},
+        ),
+        Document(
+            page_content="C",
+            metadata={"source": "/d/a.pdf", "timestamp": "2024-01-02T00:00:00Z"},
+        ),
     ]
 
     graph = graph_from_documents(docs, prefix="t")

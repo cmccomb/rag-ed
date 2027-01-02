@@ -1,6 +1,5 @@
 """Canvas course loader."""
 
-import datetime
 import os
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from langchain_core.document_loaders import BaseLoader
 from langchain_core.documents import Document
 import tqdm
 
-from .utils import extract_zip
+from .utils import load_zip_documents
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp"}
@@ -41,23 +40,15 @@ FILE_LOADERS: dict[str, type[BaseLoader]] = {
 
 
 class CanvasLoader(BaseLoader):
-    """
-    CanvasLoader loads files from a zipped .imscc file exported from Canvas.
-
-    Parameters
-    ----------
-    file_path : str
-        Path to the zipped .imscc file.
-    """
+    """Load documents from a Canvas ``.imscc`` archive."""
 
     def __init__(self, file_path: str) -> None:
-        """
-        Initialize CanvasLoader.
+        """Create a loader for ``file_path``.
 
         Parameters
         ----------
-        file_path : str
-            Path to the zipped .imscc file.
+        file_path:
+            Path to the Canvas ``.imscc`` export.
         """
         path = Path(file_path)
         if not path.is_file():
@@ -68,28 +59,17 @@ class CanvasLoader(BaseLoader):
 
     def load(self) -> list[Document]:
         """Load all documents from the archive."""
-        file_paths = extract_zip(self.zipped_file_path)
-        return self._load_files(file_paths)
+        return load_zip_documents(self.zipped_file_path, self._load_files)
 
     def _load_files(self, list_of_files_to_load: list[str]) -> list[Document]:
         """
-        Load files from a list of file paths.
+        Load the files from the list of files to load.
 
-        Parameters
-        ----------
-        list_of_files_to_load : list of str
-            List of file paths to load.
+        Args:
+            list_of_files_to_load (list): A list of file paths to load.
 
-        Returns
-        -------
-        list of Document
-            List of loaded documents.
-
-        Examples
-        --------
-        >>> loader = CanvasLoader('course.imscc')
-        >>> files = loader._unzip_imscc_file()
-        >>> docs = loader._load_files(files)
+        Returns:
+            list[Document]: A list of loaded documents.
         """
         loaded_documents: list[Document] = []
         for file_path in tqdm.tqdm(list_of_files_to_load):
@@ -109,13 +89,9 @@ class CanvasLoader(BaseLoader):
                     Document(page_content=content, metadata={"source": file_path})
                 ]
 
-            timestamp = datetime.datetime.fromtimestamp(
-                os.path.getmtime(file_path)
-            ).isoformat()
             for doc in new_documents:
                 doc.metadata.setdefault("source", file_path)
                 doc.metadata["course"] = self.course
-                doc.metadata["timestamp"] = timestamp
             loaded_documents += new_documents
         return loaded_documents
 

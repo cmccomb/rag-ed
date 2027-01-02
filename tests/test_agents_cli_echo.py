@@ -5,9 +5,7 @@ import tempfile
 def test_cli_vanilla_echo_mode(monkeypatch, capsys):
     """Ensure --echo causes the vanilla agent to return the raw query.
 
-    Runs the CLI entry point in-process so monkeypatching the retriever prevents
-    real file/embedding operations. This validates that echo mode routes through
-    the RetrievalQA chain with an EchoLLM instead of making network calls.
+    A dummy retriever isolates CLI output from real archive and embedding operations.
     """
 
     from langchain_core.retrievers import BaseRetriever
@@ -41,20 +39,24 @@ def test_cli_vanilla_echo_mode(monkeypatch, capsys):
         tempfile.NamedTemporaryFile(suffix=".imscc") as canvas_file,
         tempfile.NamedTemporaryFile(suffix=".zip") as piazza_file,
     ):
-        sys.argv = [
-            "vanilla_rag.py",
-            query,
-            "--agent-type",
-            "vanilla",
-            "--canvas",
-            canvas_file.name,
-            "--piazza",
-            piazza_file.name,
-            "--echo",
-        ]
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "vanilla_rag.py",
+                query,
+                "--agent-type",
+                "vanilla",
+                "--canvas",
+                canvas_file.name,
+                "--piazza",
+                piazza_file.name,
+                "--echo",
+            ],
+        )
         from rag_ed.agents import vanilla_rag as cli
 
         cli.main()
         captured = capsys.readouterr()
-        # EchoLLM returns the final prompt; ensure original query appears.
-        assert query in captured.out
+        assert f"Query: {query}" in captured.out
+        assert f"DOC:{query}" in captured.out

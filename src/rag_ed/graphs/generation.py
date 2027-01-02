@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from pathlib import Path
 from collections import defaultdict
@@ -29,34 +29,13 @@ def _safe_date_str(ts: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _graph_from_documents(
-    documents: Iterable[langchain_core.documents.Document], *, prefix: str
+def _graph_from_artifacts(
+    artifacts: Iterable[tuple[str, langchain_core.documents.Document]],
 ) -> CourseGraph:
-    """Build a :class:`CourseGraph` from an iterable of documents.
-
-    Nodes are connected more intelligently than simple sequential linking. The
-    loader groups documents by their source directory (from ``metadata['source']``)
-    and links them in chronological order using the ``timestamp`` metadata. This
-    preserves basic structural and temporal relationships among related
-    artifacts.
-
-    Parameters
-    ----------
-    documents : Iterable[Document]
-        Documents to add as graph nodes.
-    prefix : str
-        Prefix used when generating node identifiers.
-
-    Returns
-    -------
-    CourseGraph
-        Graph containing all ``documents`` where edges reflect directory
-        groupings and timestamp ordering.
-    """
+    """Build a graph with structural, temporal, and thread relationships."""
     graph = CourseGraph()
     node_ids: list[str] = []
-    for idx, doc in enumerate(documents):
-        node_id = f"{prefix}_{idx}"
+    for node_id, doc in artifacts:
         graph.add_artifact(node_id, doc)
         node_ids.append(node_id)
 
@@ -185,7 +164,9 @@ def _graph_from_documents(
             # fallback to earliest timestamp
             root = min(
                 members,
-                key=lambda n: graph.graph.nodes[n]["document"].metadata.get("timestamp", ""),
+                key=lambda n: graph.graph.nodes[n]["document"].metadata.get(
+                    "timestamp", ""
+                ),
             )
         for m in members:
             if m == root:
@@ -214,7 +195,9 @@ def graph_from_documents(
     This is a thin wrapper around the internal implementation used by
     other graph builders. Exposed primarily for testing and utility scripts.
     """
-    return _graph_from_documents(documents, prefix=prefix)
+    return _graph_from_artifacts(
+        (f"{prefix}_{index}", document) for index, document in enumerate(documents)
+    )
 
 
 def graph_from_canvas(canvas_path: str) -> CourseGraph:
@@ -228,7 +211,7 @@ def graph_from_canvas(canvas_path: str) -> CourseGraph:
     ['canvas_0', 'canvas_1']
     """
     documents = CanvasLoader(canvas_path).load()
-    return _graph_from_documents(documents, prefix="canvas")
+    return graph_from_documents(documents, prefix="canvas")
 
 
 def graph_from_piazza(piazza_path: str) -> CourseGraph:
@@ -242,4 +225,4 @@ def graph_from_piazza(piazza_path: str) -> CourseGraph:
     ['piazza_0', 'piazza_1', 'piazza_2']
     """
     documents = PiazzaLoader(piazza_path).load()
-    return _graph_from_documents(documents, prefix="piazza")
+    return graph_from_documents(documents, prefix="piazza")

@@ -1,4 +1,5 @@
 """Unit tests for Piazza thread-based graph edges (synthetic)."""
+
 from __future__ import annotations
 
 from langchain_core.documents import Document
@@ -57,10 +58,17 @@ def test_piazza_thread_edges():
     assert G.get_edge_data(post_map["p2"], post_map["p3"]).get("kind") == "thread_reply"
 
     # same_thread: root should connect bidirectionally to all members
-    assert G.has_edge(post_map["p1"], post_map["p2"]) and G.has_edge(post_map["p2"], post_map["p1"])
-    assert G.get_edge_data(post_map["p1"], post_map["p2"]).get("kind") in {"thread_reply", "same_thread"}
+    assert G.has_edge(post_map["p1"], post_map["p2"]) and G.has_edge(
+        post_map["p2"], post_map["p1"]
+    )
+    assert G.get_edge_data(post_map["p1"], post_map["p2"]).get("kind") in {
+        "thread_reply",
+        "same_thread",
+    }
     assert G.get_edge_data(post_map["p2"], post_map["p1"]).get("kind") == "same_thread"
 
-    assert G.has_edge(post_map["p1"], post_map["p3"]) and G.has_edge(post_map["p3"], post_map["p1"])
+    assert G.has_edge(post_map["p1"], post_map["p3"]) and G.has_edge(
+        post_map["p3"], post_map["p1"]
+    )
     assert G.get_edge_data(post_map["p1"], post_map["p3"]).get("kind") == "same_thread"
     assert G.get_edge_data(post_map["p3"], post_map["p1"]).get("kind") == "same_thread"

@@ -1,6 +1,10 @@
 # rag-ed
 
 [![CI](https://github.com/cmccomb/rag-ed/actions/workflows/ci.yml/badge.svg)](https://github.com/cmccomb/rag-ed/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/rag_ed)](https://pypi.org/project/rag-ed/)
+[![Total PyPI downloads](https://img.shields.io/pepy/dt/rag-ed?label=PyPI%20downloads)](https://pepy.tech/projects/rag-ed)
+[![Python versions](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcmccomb%2Frag-ed%2Fmain%2Fpyproject.toml)](https://pypi.org/project/rag-ed/)
+[![License](https://img.shields.io/github/license/cmccomb/rag-ed)](https://github.com/cmccomb/rag-ed/blob/main/LICENSE)
 
 ## What & Why
 
@@ -15,7 +19,32 @@ vanilla-rag --canvas path/to/export.imscc --piazza path/to/export.zip "What is d
 vanilla-rag --pass-through --canvas path/to/export.imscc --piazza path/to/export.zip "Piazza"
 ```
 
-The CLI expects an OpenAI API key in the `OPENAI_API_KEY` environment variable.
+Use Python 3.11 through 3.14. Set `OPENAI_API_KEY` for generated answers.
+The `--pass-through` mode runs without credentials.
+
+For Canvas PDF attachments, install `rag-ed[pdf]`. For the Chroma vector store,
+install `rag-ed[chroma]`.
+
+For graph traversal, use `--agent-type graph` and pass an artifact ID as the query, such as `canvas_0` or `piazza_0`. This mode runs without an API key. Archive sources use the form `archive!/member` so they remain identifiable after extraction is cleaned up.
+
+## Combined graph and fusion
+
+Fused retrieval starts graph traversal from the vector matches and combines
+the two scores for each archive artifact. Use an artifact ID such as
+`canvas_0` for graph-only traversal.
+
+```bash
+vanilla-rag --canvas course.imscc --piazza piazza.zip --retrieval-mode fused --pass-through "calibration"
+vanilla-rag --canvas course.imscc --piazza piazza.zip --agent-type graph canvas_0
+```
+
+From a checkout, install the optional UI to see source previews and fusion scores. It uses local
+embeddings by default and runs without an API key.
+
+```bash
+pip install '.[ui]'
+python -m rag_ed.ui.app
+```
 
 ## Examples
 
@@ -85,7 +114,7 @@ Runs a single-step retrieval using the provided Canvas and Piazza data.
 ## Development
 
 ```bash
-git clone https://github.com/yourusername/rag-ed.git
+git clone https://github.com/cmccomb/rag-ed.git
 cd rag-ed
 pip install .[dev]
 pre-commit install

@@ -4,6 +4,15 @@ This document provides a comprehensive overview of all problems encountered, err
 
 ---
 
+## Fusion integration
+
+The combined builder now loads both archives. Vector matches seed graph traversal,
+and chunks and graph documents from the same archive record share an artifact ID.
+CLI and UI context use the same fused ranking as the diagnostics. See the README
+for the current offline commands.
+
+The milestones below record earlier development snapshots.
+
 ## 1. Loader Refactor & Resource Management
 
 ### Problem
@@ -746,5 +755,3 @@ With the UI scaffold and fusion framework in place, meaningful experimentation d
 * Embedding cache keyed by content hash to accelerate repeated runs.
 
 ---
-
-

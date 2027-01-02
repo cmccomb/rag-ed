@@ -22,7 +22,7 @@ def test_create_agent_builds_functioning_agent(monkeypatch):
         pass
 
     monkeypatch.setattr(
-        "rag_ed.agents.self_querying_retriever_agent.OpenAIServerModel",
+        "rag_ed.agents.self_querying_retriever_agent.OpenAIModel",
         lambda *a, **kw: DummyModel(),
     )
     agent = create_agent("canvas.imscc", "piazza.zip")

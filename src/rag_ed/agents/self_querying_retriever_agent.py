@@ -1,4 +1,4 @@
-from smolagents import CodeAgent, OpenAIServerModel, Tool
+from smolagents import CodeAgent, OpenAIModel, Tool
 
 from rag_ed.retrievers.vectorstore import VectorStoreRetriever
 
@@ -14,7 +14,7 @@ class RetrieverTool(Tool):
     }
     output_type = "string"
 
-    def __init__(self, canvas_path: str, piazza_path: str, **kwargs) -> None:
+    def __init__(self, canvas_path, piazza_path, **kwargs):
         super().__init__(**kwargs)
         self.retriever = VectorStoreRetriever(
             canvas_path, piazza_path, vector_store_type="in_memory"
@@ -46,7 +46,7 @@ def create_agent(canvas_path: str, piazza_path: str, **kwargs) -> CodeAgent:
     retriever_tool = create_retriever_tool(canvas_path, piazza_path, **kwargs)
     return CodeAgent(
         tools=[retriever_tool],
-        model=OpenAIServerModel(model_id="dummy-model-id"),
+        model=OpenAIModel(model_id="gpt-4o-mini"),
         max_steps=4,
         verbosity_level=2,
     )

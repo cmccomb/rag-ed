@@ -4,8 +4,8 @@ from .course import CourseGraph
 from .generation import graph_from_canvas, graph_from_piazza, graph_from_documents
 
 __all__ = [
-	"CourseGraph",
-	"graph_from_canvas",
-	"graph_from_piazza",
-	"graph_from_documents",
+    "CourseGraph",
+    "graph_from_canvas",
+    "graph_from_piazza",
+    "graph_from_documents",
 ]
