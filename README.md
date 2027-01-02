@@ -8,16 +8,20 @@
 
 ## Quickstart
 
-Use Python 3.10 or newer.
-
 ```bash
-pip install "rag-ed @ git+https://github.com/cmccomb/rag-ed.git"
+pip install rag-ed
 vanilla-rag --canvas path/to/export.imscc --piazza path/to/export.zip "What is due next week?"
 # run offline and return retrieved documents
 vanilla-rag --pass-through --canvas path/to/export.imscc --piazza path/to/export.zip "Piazza"
 ```
 
-Model-backed commands use `OPENAI_API_KEY`. The pass-through and graph commands run without a key. For graph traversal, pass an artifact ID as the query, such as `canvas_0` or `piazza_0`. Archive sources use the form `archive!/member` so they remain identifiable after extraction is cleaned up.
+Use Python 3.11 through 3.14. Set `OPENAI_API_KEY` for generated answers.
+The `--pass-through` mode runs without credentials.
+
+For Canvas PDF attachments, install `rag-ed[pdf]`. For the Chroma vector store,
+install `rag-ed[chroma]`.
+
+For graph traversal, use `--agent-type graph` and pass an artifact ID as the query, such as `canvas_0` or `piazza_0`. This mode runs without an API key. Archive sources use the form `archive!/member` so they remain identifiable after extraction is cleaned up.
 
 ## Examples
 
@@ -87,7 +91,7 @@ Runs a single-step retrieval using the provided Canvas and Piazza data.
 ## Development
 
 ```bash
-git clone https://github.com/yourusername/rag-ed.git
+git clone https://github.com/cmccomb/rag-ed.git
 cd rag-ed
 pip install .[dev]
 pre-commit install

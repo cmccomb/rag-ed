@@ -1,9 +1,9 @@
 """Tests for agent modules."""
 
-import types
 from pathlib import Path
 
 import langchain_core.documents
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from rag_ed.agents import self_querying, vanilla_rag
 from rag_ed.embeddings import PassThroughEmbeddings
@@ -11,34 +11,22 @@ from tests.imscc_utils import generate_imscc
 from tests.piazza_utils import generate_piazza_export
 
 
-def test_one_step_retrieval(monkeypatch) -> None:
-    """``one_step_retrieval`` delegates to the underlying QA chain."""
-
-    class DummyRetriever:
-        def __init__(self, *args, **kwargs) -> None:
-            self.vector_store = object()
-
-    class DummyQA:
-        def invoke(self, inputs: dict[str, str]) -> dict[str, str]:
-            return {"result": "dummy"}
-
-    def dummy_from_chain_type(*args, **kwargs):
-        return DummyQA()
-
-    class DummyOpenAI:
-        def __init__(self, *args, **kwargs) -> None:  # noqa: D401
-            pass
-
-    monkeypatch.setattr(vanilla_rag, "VectorStoreRetriever", DummyRetriever)
+def test_one_step_retrieval(monkeypatch, tmp_path: Path) -> None:
+    """The QA chain accepts the installed retriever and returns the model answer."""
     monkeypatch.setattr(
-        vanilla_rag,
-        "RetrievalQA",
-        types.SimpleNamespace(from_chain_type=dummy_from_chain_type),
+        vanilla_rag, "ChatOpenAI", lambda **_: FakeListChatModel(responses=["dummy"])
     )
-    monkeypatch.setattr(vanilla_rag, "ChatOpenAI", DummyOpenAI)
-    assert (
-        vanilla_rag.one_step_retrieval("q", canvas_path="c", piazza_path="p") == "dummy"
+    canvas_path = generate_imscc(tmp_path / "c.imscc")
+    piazza_path = generate_piazza_export(tmp_path / "p.zip")
+
+    result = vanilla_rag.one_step_retrieval(
+        "Piazza",
+        canvas_path=str(canvas_path),
+        piazza_path=str(piazza_path),
+        embeddings=PassThroughEmbeddings(),
     )
+
+    assert result == "dummy"
 
 
 def test_run_agent_decomposes_queries(monkeypatch) -> None:
@@ -85,7 +73,7 @@ def test_one_step_retrieval_pass_through(monkeypatch, tmp_path: Path) -> None:
         canvas_path=str(canvas_path),
         piazza_path=str(piazza_path),
         pass_through=True,
-        embeddings=PassThroughEmbeddings(),
     )
 
     assert "Hello from Piazza" in result
+    assert "Minimal CC Example" in result

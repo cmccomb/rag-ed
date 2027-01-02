@@ -75,7 +75,6 @@ def test_custom_embeddings_and_inmemory(monkeypatch, tmp_path: Path) -> None:
         rag_ed.retrievers.vectorstore,
         "InMemoryVectorStore",
         DummyVectorStore,
-        raising=False,
     )
 
     class Loader:
@@ -246,7 +245,7 @@ def test_vector_store_retriever_missing_files() -> None:
         VectorStoreRetriever("missing.imscc", "missing.zip")
 
 
-def test_passthrough_embeddings_retrieve(monkeypatch, tmp_path: Path) -> None:
+def test_passthrough_embeddings_retrieve(tmp_path: Path) -> None:
     """In-memory retrieval works with :class:`PassThroughEmbeddings`."""
 
     canvas_path = generate_imscc(tmp_path / "canvas.imscc")

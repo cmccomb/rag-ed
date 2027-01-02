@@ -40,8 +40,8 @@ def one_step_retrieval(
         If ``True``, return retrieved documents directly instead of calling an
         LLM.
     embeddings:
-        Optional embedding model. Defaults to
-        :class:`langchain_openai.embeddings.OpenAIEmbeddings`.
+        Optional embedding model. Defaults to offline pass-through embeddings
+        in pass-through mode and OpenAI embeddings otherwise.
 
     Returns
     -------
@@ -49,6 +49,9 @@ def one_step_retrieval(
         The answer returned by the language model or concatenated documents
         when ``pass_through`` is ``True``.
     """
+
+    if pass_through and embeddings is None:
+        embeddings = PassThroughEmbeddings()
 
     retriever = VectorStoreRetriever(
         canvas_path=canvas_path,
@@ -87,13 +90,11 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.agent_type == "vanilla":
-        embeddings = PassThroughEmbeddings() if args.pass_through else None
         answer = one_step_retrieval(
             args.query,
             canvas_path=args.canvas,
             piazza_path=args.piazza,
             pass_through=args.pass_through,
-            embeddings=embeddings,
         )
     elif args.agent_type == "self_querying":
         from rag_ed.agents.self_querying import run_agent
