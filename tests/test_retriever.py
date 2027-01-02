@@ -6,7 +6,6 @@ from langchain_core.embeddings import Embeddings
 import langchain_openai.embeddings
 import pytest
 import rag_ed.retrievers.vectorstore
-import langchain_community.vectorstores
 from rag_ed.embeddings import PassThroughEmbeddings
 from rag_ed.loaders.canvas import CanvasLoader
 from rag_ed.loaders.piazza import PiazzaLoader
@@ -73,10 +72,9 @@ def test_custom_embeddings_and_inmemory(monkeypatch, tmp_path: Path) -> None:
 
     dummy_embeddings = DummyEmbeddings()
     monkeypatch.setattr(
-        rag_ed.retrievers.vectorstore.langchain.vectorstores,
+        rag_ed.retrievers.vectorstore,
         "InMemoryVectorStore",
         DummyVectorStore,
-        raising=False,
     )
 
     class Loader:
@@ -135,9 +133,7 @@ def test_faiss_persistence(monkeypatch, tmp_path: Path) -> None:
         def similarity_search(self, query: str, k: int) -> list:  # noqa: D401
             return []
 
-    monkeypatch.setattr(
-        rag_ed.retrievers.vectorstore.langchain.vectorstores, "FAISS", DummyFAISS
-    )
+    monkeypatch.setattr(rag_ed.retrievers.vectorstore, "FAISS", DummyFAISS)
 
     class Loader:
         def __init__(self, _path: str) -> None:  # noqa: D401
@@ -206,9 +202,7 @@ def test_chroma_persistence(monkeypatch, tmp_path: Path) -> None:
         def similarity_search(self, query: str, k: int) -> list:  # noqa: D401
             return []
 
-    monkeypatch.setattr(
-        rag_ed.retrievers.vectorstore.langchain.vectorstores, "Chroma", DummyChroma
-    )
+    monkeypatch.setattr(rag_ed.retrievers.vectorstore, "Chroma", DummyChroma)
 
     class Loader:
         def __init__(self, _path: str) -> None:  # noqa: D401
@@ -251,15 +245,9 @@ def test_vector_store_retriever_missing_files() -> None:
         VectorStoreRetriever("missing.imscc", "missing.zip")
 
 
-def test_passthrough_embeddings_retrieve(monkeypatch, tmp_path: Path) -> None:
+def test_passthrough_embeddings_retrieve(tmp_path: Path) -> None:
     """In-memory retrieval works with :class:`PassThroughEmbeddings`."""
 
-    monkeypatch.setattr(
-        rag_ed.retrievers.vectorstore.langchain.vectorstores,
-        "InMemoryVectorStore",
-        langchain_community.vectorstores.InMemoryVectorStore,
-        raising=False,
-    )
     canvas_path = generate_imscc(tmp_path / "canvas.imscc")
     piazza_path = generate_piazza_export(tmp_path / "piazza.zip")
     retriever = VectorStoreRetriever(

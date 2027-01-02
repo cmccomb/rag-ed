@@ -7,31 +7,32 @@ name = "rag-ed"
 version = "0.1.2"
 description = "Retrieval-augmented generation for Canvas and Piazza course archives"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11,<3.15"
 authors = [{name = "Chris McComb"}]
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-    "langchain-core",
-    "langchain-community",
-    "unstructured",
-    "pdfminer.six==20221105",
-    "pi-heif",
-    "unstructured-inference",
-    "tqdm",
-    "pdf2image",
-    "unstructured-pytesseract",
+    "faiss-cpu",
     "jq",
-    "smolagents",
-    "langchain-openai",
+    "langchain-classic>=1,<2",
+    "langchain-community>=0.4,<1",
+    "langchain-core>=1,<2",
+    "langchain-openai>=1,<2",
+    "langchain-text-splitters>=1,<2",
     "networkx",
     "piazza-api",
+    "requests",
+    "smolagents[openai]>=1.20,<2",
+    "tqdm",
+    "unstructured[doc,docx,md,xlsx]>=0.18,<1",
 ]
 
 [project.optional-dependencies]
+chroma = ["chromadb"]
+pdf = ["unstructured[pdf]>=0.18,<1"]
 dev = [
-    "black",
-    "ruff",
+    "black==25.1.0",
+    "ruff==0.12.10",
     "mypy",
     "pytest",
     "responses",

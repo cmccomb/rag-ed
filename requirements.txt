@@ -1,22 +1,2 @@
-black
-ruff
-mypy
-pytest
-responses
-langchain-core
-langchain-community
-chromadb
-unstructured
-pdfminer.six==20221105
-pi-heif
-unstructured-inference
-tqdm
-pdf2image
-unstructured-pytesseract
-jq
-smolagents
-requests
-langchain-openai
-types-requests
-networkx
-piazza-api
+# Install the project and its development and document-processing dependencies.
+.[dev,chroma,pdf]

@@ -8,8 +8,8 @@ caller; no paths are hard coded within the module.
 import argparse
 
 import langchain_core.embeddings
-from langchain.chains import RetrievalQA
-from langchain.llms import OpenAI
+from langchain_classic.chains import RetrievalQA
+from langchain_openai import ChatOpenAI
 
 from rag_ed.embeddings import PassThroughEmbeddings
 from rag_ed.retrievers.vectorstore import VectorStoreRetriever
@@ -37,8 +37,8 @@ def one_step_retrieval(
         If ``True``, return retrieved documents directly instead of calling an
         LLM.
     embeddings:
-        Optional embedding model. Defaults to
-        :class:`langchain_openai.embeddings.OpenAIEmbeddings`.
+        Optional embedding model. Defaults to offline pass-through embeddings
+        in pass-through mode and OpenAI embeddings otherwise.
 
     Returns
     -------
@@ -46,6 +46,9 @@ def one_step_retrieval(
         The answer returned by the language model or concatenated documents
         when ``pass_through`` is ``True``.
     """
+
+    if pass_through and embeddings is None:
+        embeddings = PassThroughEmbeddings()
 
     retriever = VectorStoreRetriever(
         canvas_path=canvas_path,
@@ -57,11 +60,11 @@ def one_step_retrieval(
         docs = retriever.retrieve(query)
         return "\n".join(doc.page_content for doc in docs)
     qa = RetrievalQA.from_chain_type(
-        llm=OpenAI(temperature=0.7, model_name="gpt-4o-mini"),
+        llm=ChatOpenAI(temperature=0.7, model="gpt-4o-mini"),
         chain_type="stuff",
-        retriever=retriever.vector_store,
+        retriever=retriever,
     )
-    return qa.run(query)
+    return qa.invoke({"query": query})["result"]
 
 
 def main() -> None:
@@ -77,14 +80,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    embeddings = PassThroughEmbeddings() if args.pass_through else None
     print(
         one_step_retrieval(
             args.query,
             canvas_path=args.canvas,
             piazza_path=args.piazza,
             pass_through=args.pass_through,
-            embeddings=embeddings,
         )
     )
 
