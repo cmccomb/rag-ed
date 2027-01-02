@@ -38,11 +38,11 @@ vanilla-rag --canvas course.imscc --piazza piazza.zip --retrieval-mode fused --p
 vanilla-rag --canvas course.imscc --piazza piazza.zip --agent-type graph canvas_0
 ```
 
-From a checkout, install the optional UI to see source previews and fusion scores. It uses local
+The optional UI shows source previews and fusion scores. It uses local
 embeddings by default and runs without an API key.
 
 ```bash
-pip install '.[ui]'
+pip install 'rag-ed[ui]'
 python -m rag_ed.ui.app
 ```
 
