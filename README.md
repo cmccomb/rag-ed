@@ -27,6 +27,25 @@ install `rag-ed[chroma]`.
 
 For graph traversal, use `--agent-type graph` and pass an artifact ID as the query, such as `canvas_0` or `piazza_0`. This mode runs without an API key. Archive sources use the form `archive!/member` so they remain identifiable after extraction is cleaned up.
 
+## Combined graph and fusion
+
+Fused retrieval starts graph traversal from the vector matches and combines
+the two scores for each archive artifact. Use an artifact ID such as
+`canvas_0` for graph-only traversal.
+
+```bash
+vanilla-rag --canvas course.imscc --piazza piazza.zip --retrieval-mode fused --pass-through "calibration"
+vanilla-rag --canvas course.imscc --piazza piazza.zip --agent-type graph canvas_0
+```
+
+From a checkout, install the optional UI to see source previews and fusion scores. It uses local
+embeddings by default and runs without an API key.
+
+```bash
+pip install '.[ui]'
+python -m rag_ed.ui.app
+```
+
 ## Examples
 
 ```python

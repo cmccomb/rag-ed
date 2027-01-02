@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Build a combined graph from Canvas and Piazza archives, including Piazza reply links.
+- Add fused retrieval that expands vector matches through the graph and ranks each archive artifact once.
+- Add an optional Gradio explorer for offline retrieval, source previews, and fusion scores.
+
 ## [0.1.2] - 2027-01-02
 ### Added
 - First public PyPI release, with wheel and source distributions.

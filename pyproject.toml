@@ -30,6 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 chroma = ["chromadb"]
 pdf = ["unstructured[pdf]>=0.18,<1"]
+ui = ["gradio>=5.8,<6"]
 dev = [
     "black==25.1.0",
     "ruff==0.12.10",

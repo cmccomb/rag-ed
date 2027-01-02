@@ -1,6 +1,5 @@
 """Canvas course loader."""
 
-import datetime
 import os
 from pathlib import Path
 
@@ -90,13 +89,9 @@ class CanvasLoader(BaseLoader):
                     Document(page_content=content, metadata={"source": file_path})
                 ]
 
-            timestamp = datetime.datetime.fromtimestamp(
-                os.path.getmtime(file_path)
-            ).isoformat()
             for doc in new_documents:
                 doc.metadata.setdefault("source", file_path)
                 doc.metadata["course"] = self.course
-                doc.metadata["timestamp"] = timestamp
             loaded_documents += new_documents
         return loaded_documents
 
