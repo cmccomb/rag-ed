@@ -1,6 +1,10 @@
 # rag-ed
 
 [![CI](https://github.com/cmccomb/rag-ed/actions/workflows/ci.yml/badge.svg)](https://github.com/cmccomb/rag-ed/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/rag_ed)](https://pypi.org/project/rag-ed/)
+[![Total PyPI downloads](https://img.shields.io/pepy/dt/rag-ed?label=PyPI%20downloads)](https://pepy.tech/projects/rag-ed)
+[![Python versions](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcmccomb%2Frag-ed%2Fmain%2Fpyproject.toml)](https://pypi.org/project/rag-ed/)
+[![License](https://img.shields.io/github/license/cmccomb/rag-ed)](https://github.com/cmccomb/rag-ed/blob/main/LICENSE)
 
 ## What & Why
 
