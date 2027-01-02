@@ -1,14 +1,16 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag-ed"
-version = "0.1.1"
-description = "RAG agent demonstrations"
+version = "0.1.2"
+description = "Retrieval-augmented generation for Canvas and Piazza course archives"
 readme = "README.md"
 requires-python = ">=3.9"
-authors = [{name = "Your Name", email = "you@example.com"}]
+authors = [{name = "Chris McComb"}]
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "langchain-core",
     "langchain-community",
@@ -36,6 +38,11 @@ dev = [
     "pip-audit",
     "types-requests",
 ]
+
+[project.urls]
+Repository = "https://github.com/cmccomb/rag-ed"
+Issues = "https://github.com/cmccomb/rag-ed/issues"
+Changelog = "https://github.com/cmccomb/rag-ed/blob/main/CHANGELOG.md"
 
 [project.scripts]
 vanilla-rag = "rag_ed.agents.vanilla_rag:main"
