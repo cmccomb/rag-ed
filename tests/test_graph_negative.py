@@ -15,5 +15,5 @@ def test_graph_retriever_keyerror():
     graph = CourseGraph()
     graph.add_artifact("a", Document(page_content="A"))
     retriever = GraphRetriever(graph)
-    with pytest.raises(KeyError, match="Artifact ID 'missing' not found in graph."):
+    with pytest.raises(KeyError, match="Artifact 'missing' not found in course graph"):
         retriever.retrieve("missing")

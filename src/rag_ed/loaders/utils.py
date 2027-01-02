@@ -1,27 +1,65 @@
+"""Shared utilities for loader modules."""
+
+from __future__ import annotations
+
+import os
 import tempfile
 import zipfile
-from typing import Callable, TypeVar
+from collections.abc import Callable
+from pathlib import Path
+from typing import List, TypeVar
+
+from langchain_core.documents import Document
 
 T = TypeVar("T")
 
 
-def extract_zip_to_temp(zip_path: str, process: Callable[[str], T]) -> T:
-    """
-    Extracts a zip file to a temporary directory and processes files within the context.
+def extract_zip(path: str) -> List[str]:
+    """Extract ``path`` and return absolute paths of contained files.
 
     Parameters
     ----------
-    zip_path : str
-        Path to the zip file to extract.
-    process : Callable[[str], T]
-        Function that takes the temp directory path and returns a result.
+    path:
+        Filesystem path to a ``.zip`` archive.
 
     Returns
     -------
-    T
-        Result of processing files in the temp directory.
+    list[str]
+        Paths to all files contained in the archive. The archive is extracted to
+        a temporary directory, which is not automatically cleaned up.
     """
-    with tempfile.TemporaryDirectory() as temp_dir:
-        with zipfile.ZipFile(zip_path, "r") as zip_ref:
-            zip_ref.extractall(temp_dir)
-        return process(temp_dir)
+    temp_dir = tempfile.mkdtemp()
+    with zipfile.ZipFile(path, "r") as zf:
+        zf.extractall(temp_dir)
+    file_paths: list[str] = []
+    for root, _, files in os.walk(temp_dir):
+        for file in files:
+            file_paths.append(os.path.join(root, file))
+    return file_paths
+
+
+def extract_zip_to_temp(zip_path: str, process: Callable[[str], T]) -> T:
+    """Process the archive inside a temporary directory and remove it afterward."""
+    with tempfile.TemporaryDirectory() as directory:
+        with zipfile.ZipFile(zip_path) as archive:
+            archive.extractall(directory)
+        return process(directory)
+
+
+def load_zip_documents(
+    zip_path: str, load_files: Callable[[list[str]], list[Document]]
+) -> list[Document]:
+    """Load archived documents with stable references to their member paths."""
+
+    def load(directory: str) -> list[Document]:
+        root = Path(directory)
+        files = sorted(str(member) for member in root.rglob("*") if member.is_file())
+        documents = load_files(files)
+        for document in documents:
+            source = document.metadata.get("source")
+            if isinstance(source, str) and Path(source).is_relative_to(root):
+                relative = Path(source).relative_to(root).as_posix()
+                document.metadata["source"] = f"{zip_path}!/{relative}"
+        return documents
+
+    return extract_zip_to_temp(zip_path, load)

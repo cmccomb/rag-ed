@@ -1,10 +1,14 @@
 """Tests for agent modules."""
 
 import types
+from pathlib import Path
 
 import langchain_core.documents
 
 from rag_ed.agents import self_querying, vanilla_rag
+from rag_ed.embeddings import PassThroughEmbeddings
+from tests.imscc_utils import generate_imscc
+from tests.piazza_utils import generate_piazza_export
 
 
 def test_one_step_retrieval(monkeypatch) -> None:
@@ -15,8 +19,8 @@ def test_one_step_retrieval(monkeypatch) -> None:
             self.vector_store = object()
 
     class DummyQA:
-        def run(self, query: str) -> str:  # noqa: D401
-            return "dummy"
+        def invoke(self, inputs: dict[str, str]) -> dict[str, str]:
+            return {"result": "dummy"}
 
     def dummy_from_chain_type(*args, **kwargs):
         return DummyQA()
@@ -31,7 +35,7 @@ def test_one_step_retrieval(monkeypatch) -> None:
         "RetrievalQA",
         types.SimpleNamespace(from_chain_type=dummy_from_chain_type),
     )
-    monkeypatch.setattr(vanilla_rag, "OpenAI", DummyOpenAI)
+    monkeypatch.setattr(vanilla_rag, "ChatOpenAI", DummyOpenAI)
     assert (
         vanilla_rag.one_step_retrieval("q", canvas_path="c", piazza_path="p") == "dummy"
     )
@@ -63,3 +67,25 @@ def test_run_agent_decomposes_queries(monkeypatch) -> None:
     assert dummy.queries == ["first part", "second part"]
     assert "result for first part" in result
     assert "result for second part" in result
+
+
+def test_one_step_retrieval_pass_through(monkeypatch, tmp_path: Path) -> None:
+    """``pass_through`` returns documents without invoking an LLM."""
+
+    class DummyOpenAI:
+        def __init__(self, *args, **kwargs) -> None:  # noqa: D401
+            raise AssertionError("LLM should not be called")
+
+    monkeypatch.setattr(vanilla_rag, "ChatOpenAI", DummyOpenAI)
+    canvas_path = generate_imscc(tmp_path / "c.imscc")
+    piazza_path = generate_piazza_export(tmp_path / "p.zip")
+
+    result = vanilla_rag.one_step_retrieval(
+        "Piazza",
+        canvas_path=str(canvas_path),
+        piazza_path=str(piazza_path),
+        pass_through=True,
+        embeddings=PassThroughEmbeddings(),
+    )
+
+    assert "Hello from Piazza" in result

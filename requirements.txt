@@ -1,9 +1,12 @@
-black
-ruff
-mypy
+black==25.1.0
+ruff==0.12.10
+mypy==1.10.0
 pytest
 responses
 langchain-core
+langchain-classic
+langchain-text-splitters
+faiss-cpu
 langchain-community
 chromadb
 unstructured
@@ -19,3 +22,4 @@ requests
 langchain-openai
 types-requests
 networkx
+piazza-api

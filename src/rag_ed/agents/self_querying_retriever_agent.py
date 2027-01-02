@@ -46,7 +46,7 @@ def create_agent(canvas_path: str, piazza_path: str, **kwargs) -> CodeAgent:
     retriever_tool = create_retriever_tool(canvas_path, piazza_path, **kwargs)
     return CodeAgent(
         tools=[retriever_tool],
-        model=OpenAIServerModel(model_id="dummy-model-id"),
+        model=OpenAIServerModel(model_id="gpt-4o-mini"),
         max_steps=4,
         verbosity_level=2,
     )

@@ -62,7 +62,7 @@ class CanvasAPILoader(BaseLoader):
         converter: Callable[[Dict[str, Any]], Document],
         params: Optional[Dict[str, Any]] = None,
     ) -> List[Document]:
-        url = f"{self.base_url}{endpoint}"
+        url: str | None = f"{self.base_url}{endpoint}"
         documents: List[Document] = []
         while url:
             response = self._get(url, params=params)

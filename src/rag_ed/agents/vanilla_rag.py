@@ -5,15 +5,27 @@ to perform a single retrieval and answer a query. File paths are supplied by the
 caller; no paths are hard coded within the module.
 """
 
+from __future__ import annotations
+
 import argparse
+import os
 
-from langchain.chains import RetrievalQA
-from langchain.llms import OpenAI
+import langchain_core.embeddings
+from langchain_classic.chains import RetrievalQA
+from langchain_openai import ChatOpenAI
 
+from rag_ed.embeddings import PassThroughEmbeddings
 from rag_ed.retrievers.vectorstore import VectorStoreRetriever
 
 
-def one_step_retrieval(query: str, *, canvas_path: str, piazza_path: str) -> str:
+def one_step_retrieval(
+    query: str,
+    *,
+    canvas_path: str,
+    piazza_path: str,
+    pass_through: bool = False,
+    embeddings: langchain_core.embeddings.Embeddings | None = None,
+) -> str:
     """Answer ``query`` using a single retrieval step.
 
     Parameters
@@ -24,52 +36,67 @@ def one_step_retrieval(query: str, *, canvas_path: str, piazza_path: str) -> str
         Path to a Canvas ``.imscc`` export.
     piazza_path:
         Path to a Piazza ``.zip`` export.
+    pass_through:
+        If ``True``, return retrieved documents directly instead of calling an
+        LLM.
+    embeddings:
+        Optional embedding model. Defaults to
+        :class:`langchain_openai.embeddings.OpenAIEmbeddings`.
 
     Returns
     -------
     str
-        The answer returned by the language model.
+        The answer returned by the language model or concatenated documents
+        when ``pass_through`` is ``True``.
     """
 
     retriever = VectorStoreRetriever(
-        canvas_path=canvas_path, piazza_path=piazza_path, vector_store_type="in_memory"
+        canvas_path=canvas_path,
+        piazza_path=piazza_path,
+        vector_store_type="in_memory",
+        embeddings=embeddings,
     )
+    if pass_through:
+        docs = retriever.retrieve(query)
+        return "\n".join(doc.page_content for doc in docs)
     qa = RetrievalQA.from_chain_type(
-        llm=OpenAI(temperature=0.7, model_name="gpt-4o-mini"),
+        llm=ChatOpenAI(temperature=0.7, model="gpt-4o-mini"),
         chain_type="stuff",
-        retriever=retriever.vector_store,
+        retriever=retriever,
     )
-    return qa.run(query)
+    return str(qa.invoke({"query": query})["result"])
 
 
 def main() -> None:
     """CLI entry point for one-step retrieval."""
-    parser = argparse.ArgumentParser(description="Run retrieval agents")
+    parser = argparse.ArgumentParser(description="Run one-step retrieval")
     parser.add_argument("query", help="Query string")
     parser.add_argument("--canvas", required=True, help="Path to Canvas .imscc file")
     parser.add_argument("--piazza", required=True, help="Path to Piazza export .zip")
     parser.add_argument(
+        "--pass-through",
+        action="store_true",
+        help="Return retrieved documents without calling the LLM.",
+    )
+    parser.add_argument(
         "--agent-type",
         choices=["vanilla", "self_querying", "self_querying_retriever", "graph"],
         default="vanilla",
-        help="Type of agent to run",
+        help="For graph retrieval, pass an artifact ID such as canvas_0 as the query.",
     )
     args = parser.parse_args()
 
-    import os
-
-    if os.environ.get("TEST_MODE") == "1":
-        print("dummy answer")
-        return
     if args.agent_type == "vanilla":
+        embeddings = PassThroughEmbeddings() if args.pass_through else None
         answer = one_step_retrieval(
-            args.query, canvas_path=args.canvas, piazza_path=args.piazza
+            args.query,
+            canvas_path=args.canvas,
+            piazza_path=args.piazza,
+            pass_through=args.pass_through,
+            embeddings=embeddings,
         )
     elif args.agent_type == "self_querying":
         from rag_ed.agents.self_querying import run_agent
-
-        # run_agent expects only query, but uses env vars for paths; patch if needed
-        import os
 
         os.environ["CANVAS_PATH"] = args.canvas
         os.environ["PIAZZA_PATH"] = args.piazza
@@ -77,18 +104,18 @@ def main() -> None:
     elif args.agent_type == "self_querying_retriever":
         from rag_ed.agents.self_querying_retriever_agent import create_agent
 
-        agent = create_agent(args.canvas, args.piazza)
-        answer = agent.forward(args.query)
-    elif args.agent_type == "graph":
-        from rag_ed.retrievers.graph import GraphRetriever
-
-        # Example: retrieve with artifact_id = query
-        # You may want to adjust this logic for your use case
-        retriever = GraphRetriever(course_graph=None)  # TODO: pass actual graph
-        docs = retriever.retrieve(args.query)
-        answer = "\n".join(doc.page_content for doc in docs)
+        answer = create_agent(args.canvas, args.piazza).run(args.query)
     else:
-        parser.error("Unknown agent type")
+        from rag_ed.graphs import graph_from_canvas, graph_from_piazza
+        from rag_ed.retrievers.graph import ArtifactNotFoundError, GraphRetriever
+
+        graph = graph_from_canvas(args.canvas)
+        graph.graph.update(graph_from_piazza(args.piazza).graph)
+        try:
+            documents = GraphRetriever(graph).retrieve(args.query)
+        except ArtifactNotFoundError as error:
+            parser.error(str(error))
+        answer = "\n".join(doc.page_content for doc in documents)
     print(answer)
 
 

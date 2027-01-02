@@ -1,6 +1,4 @@
-"""
-This file contains the CanvasLoader class, which is responsible for loading files from Canvas
-"""
+"""Canvas course loader."""
 
 import datetime
 import os
@@ -19,6 +17,8 @@ from langchain_community.document_loaders import (
 from langchain_core.document_loaders import BaseLoader
 from langchain_core.documents import Document
 import tqdm
+
+from .utils import load_zip_documents
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp"}
@@ -41,23 +41,15 @@ FILE_LOADERS: dict[str, type[BaseLoader]] = {
 
 
 class CanvasLoader(BaseLoader):
-    """
-    CanvasLoader loads files from a zipped .imscc file exported from Canvas.
-
-    Parameters
-    ----------
-    file_path : str
-        Path to the zipped .imscc file.
-    """
+    """Load documents from a Canvas ``.imscc`` archive."""
 
     def __init__(self, file_path: str) -> None:
-        """
-        Initialize CanvasLoader.
+        """Create a loader for ``file_path``.
 
         Parameters
         ----------
-        file_path : str
-            Path to the zipped .imscc file.
+        file_path:
+            Path to the Canvas ``.imscc`` export.
         """
         path = Path(file_path)
         if not path.is_file():
@@ -67,52 +59,18 @@ class CanvasLoader(BaseLoader):
         self.course = path.stem
 
     def load(self) -> list[Document]:
-        """
-        Load all files from the zipped .imscc file.
-
-        Returns
-        -------
-        list of Document
-            List of loaded documents.
-
-        Examples
-        --------
-        >>> loader = CanvasLoader('course.imscc')
-        >>> docs = loader.load()
-        >>> print(len(docs))
-        """
-        from rag_ed.loaders.utils import extract_zip_to_temp
-
-        def process(temp_dir: str) -> list[Document]:
-            file_paths = []
-            for root, _, files in tqdm.tqdm(os.walk(temp_dir)):
-                for file in files:
-                    file_paths.append(os.path.join(root, file))
-            return self._load_files(file_paths)
-
-        return extract_zip_to_temp(self.zipped_file_path, process)
-
-    # _unzip_imscc_file is no longer needed; all processing is done in load()
+        """Load all documents from the archive."""
+        return load_zip_documents(self.zipped_file_path, self._load_files)
 
     def _load_files(self, list_of_files_to_load: list[str]) -> list[Document]:
         """
-        Load files from a list of file paths.
+        Load the files from the list of files to load.
 
-        Parameters
-        ----------
-        list_of_files_to_load : list of str
-            List of file paths to load.
+        Args:
+            list_of_files_to_load (list): A list of file paths to load.
 
-        Returns
-        -------
-        list of Document
-            List of loaded documents.
-
-        Examples
-        --------
-        >>> loader = CanvasLoader('course.imscc')
-        >>> files = loader._unzip_imscc_file()
-        >>> docs = loader._load_files(files)
+        Returns:
+            list[Document]: A list of loaded documents.
         """
         loaded_documents: list[Document] = []
         for file_path in tqdm.tqdm(list_of_files_to_load):

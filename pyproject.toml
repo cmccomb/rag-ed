@@ -7,10 +7,13 @@ name = "rag-ed"
 version = "0.1.1"
 description = "RAG agent demonstrations"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{name = "Your Name", email = "you@example.com"}]
 dependencies = [
     "langchain-core",
+    "langchain-classic",
+    "langchain-text-splitters",
+    "faiss-cpu",
     "langchain-community",
     "unstructured",
     "pdfminer.six==20221105",
@@ -23,13 +26,16 @@ dependencies = [
     "smolagents",
     "langchain-openai",
     "networkx",
+    "piazza-api",
+    "requests",
 ]
 
 [project.optional-dependencies]
+chroma = ["chromadb"]
 dev = [
-    "black",
-    "ruff",
-    "mypy",
+    "black==25.1.0",
+    "ruff==0.12.10",
+    "mypy==1.10.0",
     "pytest",
     "responses",
     "pip-audit",

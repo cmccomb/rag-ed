@@ -1,6 +1,4 @@
-"""
-This file contains the PiazzaLoader class, which is responsible for loading files from Piazza
-"""
+"""Piazza course loader."""
 
 import datetime
 import os
@@ -11,25 +9,19 @@ import langchain_core.document_loaders
 import langchain_core.documents
 import tqdm
 
+from .utils import load_zip_documents
+
 
 class PiazzaLoader(langchain_core.document_loaders.BaseLoader):
-    """
-    PiazzaLoader loads files from a zipped file exported from Piazza.
-
-    Parameters
-    ----------
-    file_path : str
-        Path to the zipped Piazza file.
-    """
+    """Load documents from a Piazza export archive."""
 
     def __init__(self, file_path: str) -> None:
-        """
-        Initialize PiazzaLoader.
+        """Create a loader for ``file_path``.
 
         Parameters
         ----------
-        file_path : str
-            Path to the zipped Piazza file.
+        file_path:
+            Path to the Piazza ``.zip`` export.
         """
         path = Path(file_path)
         if not path.is_file():
@@ -39,54 +31,20 @@ class PiazzaLoader(langchain_core.document_loaders.BaseLoader):
         self.course = path.stem
 
     def load(self) -> list[langchain_core.documents.Document]:
-        """
-        Load all files from the zipped Piazza export.
-
-        Returns
-        -------
-        list of Document
-            List of loaded documents.
-
-        Examples
-        --------
-        >>> loader = PiazzaLoader('piazza.zip')
-        >>> docs = loader.load()
-        >>> print(len(docs))
-        """
-        from rag_ed.loaders.utils import extract_zip_to_temp
-
-        def process(temp_dir: str) -> list[langchain_core.documents.Document]:
-            file_paths = []
-            for root, _, files in tqdm.tqdm(os.walk(temp_dir)):
-                for file in files:
-                    file_paths.append(os.path.join(root, file))
-            return self._load_files(file_paths)
-
-        return extract_zip_to_temp(self.zipped_file_path, process)
-
-    # _unzip_piazza_file is no longer needed; all processing is done in load()
+        """Load all documents from the archive."""
+        return load_zip_documents(self.zipped_file_path, self._load_files)
 
     def _load_files(
         self, list_of_files_to_load: list[str]
     ) -> list[langchain_core.documents.Document]:
         """
-        Load files from a list of file paths.
+        Load the files from the list of files to load.
 
-        Parameters
-        ----------
-        list_of_files_to_load : list of str
-            List of file paths to load.
+        Args:
+            list_of_files_to_load (list): A list of file paths to load.
 
-        Returns
-        -------
-        list of Document
-            List of loaded documents.
-
-        Examples
-        --------
-        >>> loader = PiazzaLoader('piazza.zip')
-        >>> files = loader._unzip_piazza_file()
-        >>> docs = loader._load_files(files)
+        Returns:
+            list[Document]: A list of loaded documents.
         """
         loaded_documents = []
         for file_path in tqdm.tqdm(list_of_files_to_load):
